@@ -11,7 +11,8 @@ const MAX_PLAYERS=6;
 const rooms=new Map(); // código -> sala
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8',
- '.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.ico':'image/x-icon','.json':'application/json'};
+ '.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.ico':'image/x-icon','.json':'application/json',
+ '.mp3':'audio/mpeg','.wav':'audio/wav'};
 
 const newCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c;do{c='';for(let i=0;i<4;i++)c+=A[crypto.randomInt(A.length)];}while(rooms.has(c));return c;};
 const newToken=()=>crypto.randomBytes(16).toString('hex');
@@ -95,13 +96,24 @@ function stream(req,res,u){
  req.on('close',()=>{p.clients.delete(res);if(rooms.has(room.code))broadcast(room);});}
 
 // ---------- arquivos da página ----------
-function serveStatic(pathname,res){
+function serveStatic(pathname,res,req){
  const rel=pathname==='/'?'/index.html':decodeURIComponent(pathname);
  const file=path.normalize(path.join(PUB,rel));
  if(!file.startsWith(PUB+path.sep))return json(res,403,{err:'Proibido.'});
+ const ext=path.extname(file),type=MIME[ext]||'application/octet-stream';
+ // Áudio: guardado no navegador por 1 dia e servido em pedaços (Range), como o Safari exige.
+ if(ext==='.mp3'||ext==='.wav')return fs.stat(file,(err,st)=>{
+  if(err||!st.isFile()){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado.');}
+  const head={'Content-Type':type,'Accept-Ranges':'bytes','Cache-Control':'public, max-age=86400'};
+  const m=/bytes=(\d*)-(\d*)/.exec(req.headers.range||'');
+  if(m&&(m[1]||m[2])){let a=m[1]?+m[1]:st.size-(+m[2]),b=m[1]&&m[2]?+m[2]:st.size-1;a=Math.max(0,a);b=Math.min(b,st.size-1);
+   if(a>b){res.writeHead(416,{'Content-Range':'bytes */'+st.size});return res.end();}
+   res.writeHead(206,Object.assign(head,{'Content-Range':`bytes ${a}-${b}/${st.size}`,'Content-Length':b-a+1}));
+   return fs.createReadStream(file,{start:a,end:b}).pipe(res);}
+  res.writeHead(200,Object.assign(head,{'Content-Length':st.size}));fs.createReadStream(file).pipe(res);});
  fs.readFile(file,(err,data)=>{
   if(err){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado.');}
-  res.writeHead(200,{'Content-Type':MIME[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(data);});}
+  res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache'});res.end(data);});}
 
 const server=http.createServer(async(req,res)=>{
  try{
@@ -110,7 +122,7 @@ const server=http.createServer(async(req,res)=>{
   if(u.pathname==='/health')return json(res,200,{ok:true,salas:rooms.size});
   if(req.method==='GET'&&u.pathname==='/api/peek')return peek(res,u);
   if(req.method==='POST'&&u.pathname.startsWith('/api/'))return await api(u.pathname.slice(5),await readBody(req),res);
-  if(req.method==='GET'||req.method==='HEAD')return serveStatic(u.pathname,res);
+  if(req.method==='GET'||req.method==='HEAD')return serveStatic(u.pathname,res,req);
   res.writeHead(405);res.end();
  }catch(e){if(!res.headersSent)json(res,400,{err:'Pedido inválido.'});}
 });

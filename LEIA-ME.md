@@ -14,6 +14,7 @@ O menu agora tem duas opções:
 | `public/game.js` | As regras. O mesmo arquivo roda no navegador e no servidor. |
 | `public/questions.js` | As 300 cartas de Desafio. |
 | `public/pecas/` | As artes das 18 peças de local e do verso, recortadas da folha de impressão. |
+| `public/sons/` | Trilha e efeitos sonoros. Créditos abaixo e na página "Sobre o jogo". |
 
 ## Rodar no seu computador
 
@@ -63,10 +64,18 @@ Funcionam no computador e não aparecem na tela.
 | O | Ver o seu objetivo |
 | H | Histórico |
 | R | Regras |
+| M | Liga e desliga o som |
 | + / − / 0 | Aproximar, afastar e ver o tabuleiro inteiro |
 | A B C D ou 1 2 3 4 | Responder o Desafio |
 | Enter | Começar o turno, fechar o resultado ou a janela |
 | Esc | Fechar janelas e o menu do peão; na peça espiada, guarda o segredo |
+
+## Som
+
+- **Trilha:** "Bleeping Demo", de Kevin MacLeod (incompetech.com). Licença Creative Commons: By Attribution 4.0 (creativecommons.org/licenses/by/4.0). O crédito é obrigatório e está na página "Sobre o jogo".
+- **Efeitos:** "UI Audio", de Kenney (kenney.nl), domínio público (CC0).
+- Acerto, erro, item, vez e vitória são sons sintetizados no próprio navegador, sem arquivo.
+- O botão de alto-falante, no topo, abre o controle de som, com volumes separados para música e efeitos. A escolha fica salva no aparelho.
 
 ## Limites deste protótipo
 
