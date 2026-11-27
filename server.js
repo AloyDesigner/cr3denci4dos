@@ -25,7 +25,8 @@ function readBody(req){return new Promise((ok,no)=>{let d='';req.on('data',c=>{d
 function viewFor(room,k){
  if(!room.S)return{phase:'lobby',code:room.code,me:k,host:k===0,deck:room.deck,timer:room.timer,players:room.players.map(p=>({name:p.name,on:isOn(p)}))};
  const v=Game.view(room.S,k);v.phase='game';v.code=room.code;
- v.timer=room.timer;v.turnLeft=room.turnEndsAt&&room.S.winner===null?Math.max(0,room.turnEndsAt-Date.now()):null;v.players.forEach((q,i)=>{q.on=isOn(room.players[i]);});return v;}
+ v.timer=room.timer;v.turnLeft=room.turnEndsAt&&room.S.winner===null?Math.max(0,room.turnEndsAt-Date.now()):null;v.players.forEach((q,i)=>{q.on=isOn(room.players[i]);});
+ if(room.fx&&Date.now()-room.fx.at<8000)v.fx=room.fx;return v;}
 function sendTo(p,msg){for(const r of p.clients)r.write(`data: ${JSON.stringify(msg)}\n\n`);}
 // Relógio de inatividade: recomeça a cada ação de quem está jogando e quando a vez muda.
 function syncTimer(room){const S=room.S;if(!S||!room.timer||S.winner!==null){room.turnEndsAt=null;return;}
@@ -62,6 +63,13 @@ async function api(name,b,res){
    if(isOn(room.players[room.S.cur]))r={ok:false,err:'Essa pessoa ainda está na mesa.'};else r=Game.skip(room.S);}
   else r=Game.act(room.S,k,a);
   if(!r.ok)return json(res,400,{err:r.err});
+  broadcast(room);return json(res,200,{ok:true});}
+ // Easter eggs: um efeito na mesa que toda a sala vê (água, suco, copo derrubado). No máximo um a cada 6 s.
+ if(name==='fx'){
+  if(!room.S)return json(res,409,{err:'A partida ainda não começou.'});
+  const kind=String(b.kind||'');if(!['piscina','comedoria','copo'].includes(kind))return json(res,400,{err:'Efeito desconhecido.'});
+  const now=Date.now();if(room.fx&&now-room.fx.at<6000)return json(res,429,{err:'Calma, a mesa ainda está molhada.'});
+  room.fx={id:(room.fx?room.fx.id:0)+1,kind,who:k,at:now,x:Number(b.x)||null,y:Number(b.y)||null};
   broadcast(room);return json(res,200,{ok:true});}
  if(name==='config'){
   if(k!==0)return json(res,403,{err:'Só quem criou a sala muda o tempo.'});
@@ -113,7 +121,9 @@ function serveStatic(pathname,res,req){
   res.writeHead(200,Object.assign(head,{'Content-Length':st.size}));fs.createReadStream(file).pipe(res);});
  fs.readFile(file,(err,data)=>{
   if(err){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('Não encontrado.');}
-  res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache'});res.end(data);});}
+  // Peças: guardadas no navegador por 7 dias, para abrir na hora. Página e scripts: sempre conferidos.
+  const cc=rel.startsWith('/pecas/')?'public, max-age=604800':'no-cache';
+  res.writeHead(200,{'Content-Type':type,'Cache-Control':cc});res.end(data);});}
 
 const server=http.createServer(async(req,res)=>{
  try{

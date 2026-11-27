@@ -79,6 +79,16 @@ Funcionam no computador e não aparecem na tela.
 - Acerto, erro, item, vez e vitória são sons sintetizados no próprio navegador, sem arquivo.
 - O botão de alto-falante, no topo, abre o controle de som, com volumes separados para música e efeitos. A escolha fica salva no aparelho.
 
+## Segredos (não conte para a mesa)
+
+Três jeitos de molhar o tabuleiro. No on-line, toda a sala vê a água e a mensagem, e o efeito pode acontecer no máximo uma vez a cada 6 segundos.
+
+- **Piscina ou Comedoria:** abra a peça grande de uma delas, já revelada, e clique nela mais 4 vezes seguidas, rápido.
+- **Copo derrubado:** na sua vez, arraste o seu peão para fora do tabuleiro e solte.
+- **Sorte:** ao marcar Presença na Piscina ou na Comedoria, há 1 chance em 10 de derramar (`FX_CHANCE`, no `index.html`).
+
+A água seca sozinha em uns 25 segundos.
+
 ## Limites deste protótipo
 
 - O arquivo `questions.js` fica acessível pelo navegador (o modo neste aparelho precisa dele). Quem souber procurar consegue ver as respostas. Para playtest entre conhecidos isso não deve pesar.
