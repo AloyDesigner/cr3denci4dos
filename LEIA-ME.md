@@ -64,7 +64,9 @@ Funcionam no computador e não aparecem na tela.
 | O | Ver o seu objetivo |
 | H | Histórico |
 | R | Regras |
+| Setas | Andar um espaço na direção da seta (voltar desfaz o passo) |
 | M | Liga e desliga o som |
+| K ou ? | Abre a lista de atalhos (também no botão Atalhos, no canto do tabuleiro) |
 | + / − / 0 | Aproximar, afastar e ver o tabuleiro inteiro |
 | A B C D ou 1 2 3 4 | Responder o Desafio |
 | Enter | Começar o turno, fechar o resultado ou a janela |
