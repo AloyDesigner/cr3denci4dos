@@ -180,7 +180,7 @@ function view(S,me){
   undoTo:me===cur&&!pd&&S.winner===null&&S.undo.length?S.undo[S.undo.length-1].pos:null, // de onde a pessoa veio: tocar ali desfaz o movimento
 
   players:S.players.map((q,k)=>({name:q.name,color:q.color,pos:q.pos,objLen:q.obj.length,
-   got:q.pres.filter(l=>q.obj.includes(l)).length,obj:q.obj.slice(),pres:q.pres.slice(),cred:q.cred,exam:q.exam}))};}
+   got:q.pres.filter(l=>q.obj.includes(l)).length,obj:q.obj.slice(),turns:q.turns,pres:q.pres.slice(),cred:q.cred,exam:q.exam}))};}
 
 return{CAT,LOC_CAT,CENTRAL,MED,NEED_CRED,NEED_EXAM,PAWN,newGame,act,skip,view};
 });

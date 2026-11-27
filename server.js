@@ -119,7 +119,8 @@ const server=http.createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/api/stream')return stream(req,res,u);
-  if(u.pathname==='/health')return json(res,200,{ok:true,salas:rooms.size});
+  // /health responde a qualquer site: a página de entrada no GitHub usa isso para saber se o servidor já acordou.
+  if(u.pathname==='/health'){res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});return res.end(JSON.stringify({ok:true,salas:rooms.size}));}
   if(req.method==='GET'&&u.pathname==='/api/peek')return peek(res,u);
   if(req.method==='POST'&&u.pathname.startsWith('/api/'))return await api(u.pathname.slice(5),await readBody(req),res);
   if(req.method==='GET'||req.method==='HEAD')return serveStatic(u.pathname,res,req);
