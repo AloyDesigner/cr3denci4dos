@@ -1,0 +1,74 @@
+# Cr3denci4dos · protótipo com modo on-line
+
+O menu agora tem duas opções:
+
+- **Neste aparelho**: o passa-e-joga de sempre. Um aparelho vai de mão em mão.
+- **On-line**: cada pessoa joga do próprio celular ou computador. Quem cria a sala recebe um código de 4 letras e um link para compartilhar.
+
+## O que tem na pasta
+
+| Arquivo | Para que serve |
+|---|---|
+| `server.js` | Servidor do modo on-line. Usa só o Node, sem pacotes para instalar. |
+| `public/index.html` | A página do jogo (menu, tabuleiro, cartas). |
+| `public/game.js` | As regras. O mesmo arquivo roda no navegador e no servidor. |
+| `public/questions.js` | As 300 cartas de Desafio. |
+| `public/pecas/` | As artes das 18 peças de local e do verso, recortadas da folha de impressão. |
+
+## Rodar no seu computador
+
+1. Instale o Node.js 18 ou mais novo (nodejs.org).
+2. Abra o terminal nesta pasta e rode `node server.js`.
+3. Acesse o endereço que aparece no terminal, por exemplo `http://localhost:3000`.
+
+O terminal também mostra um endereço do tipo `http://192.168.x.x:3000`. Quem estiver **na mesma rede Wi-Fi** abre esse endereço no celular e entra na sala. É o jeito mais simples para sessões de playtest presenciais.
+
+## Pôr na internet (Render, plano gratuito)
+
+1. Crie um repositório no GitHub e envie os arquivos desta pasta. O `server.js` precisa ficar na raiz do repositório, com a pasta `public` ao lado.
+2. Entre em render.com com a conta do GitHub.
+3. Clique em **New** > **Web Service** e escolha o repositório.
+4. Preencha: Language `Node`, Build Command `npm install`, Start Command `node server.js`, Instance Type `Free`.
+5. Em **Advanced**, coloque `/health` em Health Check Path.
+6. Clique em **Deploy**. Em alguns minutos aparece um endereço `https://….onrender.com`. É esse link que vai para o grupo.
+
+Toda vez que você mudar um arquivo no GitHub, o Render publica a nova versão sozinho.
+
+### Sobre o plano gratuito do Render
+
+- O servidor dorme depois de 15 minutos sem ninguém usando. A primeira pessoa que abrir o link espera cerca de 1 minuto até ele acordar.
+- Enquanto tiver alguém com o jogo aberto, a própria página manda um sinal a cada 4 minutos e o servidor fica acordado.
+- Quando o servidor dorme ou reinicia, as salas somem. Uma partida só sobrevive enquanto pelo menos uma pessoa estiver com a aba aberta.
+
+## Como funciona o modo on-line
+
+- O servidor guarda a partida e confere cada jogada. Ninguém vê o objetivo das outras pessoas nem as peças que elas espiaram, e a resposta do Desafio só chega depois que alguém responde.
+- A pergunta do Desafio aparece para todo mundo ao mesmo tempo. Quem está na vez escolhe a alternativa.
+- Se alguém fechar a aba, é só abrir o link de novo no mesmo aparelho para voltar à mesa.
+- Se a pessoa da vez sair de vez, aparece o botão **Pular a vez** para as outras.
+- As salas ficam na memória do servidor. Se o servidor reiniciar, as partidas em andamento se perdem. Salas paradas são apagadas sozinhas depois de algumas horas.
+
+## Atalhos de teclado
+
+Funcionam no computador e não aparecem na tela.
+
+| Tecla | O que faz |
+|---|---|
+| E | Espiar |
+| D | Encarar o Desafio |
+| I | Pegar o item (Credencial ou Exame médico) |
+| P | Passar a vez |
+| Z, Backspace ou Ctrl+Z | Desfazer o último passo |
+| V | Ver a peça onde o peão da vez está |
+| O | Ver o seu objetivo |
+| H | Histórico |
+| R | Regras |
+| + / − / 0 | Aproximar, afastar e ver o tabuleiro inteiro |
+| A B C D ou 1 2 3 4 | Responder o Desafio |
+| Enter | Começar o turno, fechar o resultado ou a janela |
+| Esc | Fechar janelas e o menu do peão; na peça espiada, guarda o segredo |
+
+## Limites deste protótipo
+
+- O arquivo `questions.js` fica acessível pelo navegador (o modo neste aparelho precisa dele). Quem souber procurar consegue ver as respostas. Para playtest entre conhecidos isso não deve pesar.
+- Abrir o `index.html` direto do computador (sem servidor) funciona só no modo neste aparelho. O modo on-line precisa do `server.js` rodando.

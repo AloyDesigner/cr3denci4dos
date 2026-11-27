@@ -154,11 +154,11 @@ function act(S,seat,a){
  return fail('Ação desconhecida.');}
 
 // Pula a vez de quem está fora (usado no modo on-line).
-function skip(S){
+function skip(S,why){
  if(S.winner!==null)return fail('A partida acabou.');
  const pd=S.pending;
  if(pd&&pd.kind==='question'&&S.curQ){S.decks[pd.cat].push(S.curQ);S.curQ=null;}
- setPending(S,null);addLog(S,`${P(S).name} saiu da mesa e a vez foi pulada.`);nextTurn(S);return OK;}
+ setPending(S,null);addLog(S,why||`${P(S).name} saiu da mesa e a vez foi pulada.`);nextTurn(S);return OK;}
 
 // ---------- o que cada pessoa pode ver ----------
 // me = posição de quem está olhando. Esconde objetivos alheios, peças não reveladas

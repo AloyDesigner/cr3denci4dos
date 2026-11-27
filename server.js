@@ -22,10 +22,14 @@ function readBody(req){return new Promise((ok,no)=>{let d='';req.on('data',c=>{d
  req.on('end',()=>{try{ok(d?JSON.parse(d):{});}catch(e){no(e);}});req.on('error',no);});}
 
 function viewFor(room,k){
- if(!room.S)return{phase:'lobby',code:room.code,me:k,host:k===0,deck:room.deck,players:room.players.map(p=>({name:p.name,on:isOn(p)}))};
- const v=Game.view(room.S,k);v.phase='game';v.code=room.code;v.players.forEach((q,i)=>{q.on=isOn(room.players[i]);});return v;}
+ if(!room.S)return{phase:'lobby',code:room.code,me:k,host:k===0,deck:room.deck,timer:room.timer,players:room.players.map(p=>({name:p.name,on:isOn(p)}))};
+ const v=Game.view(room.S,k);v.phase='game';v.code=room.code;
+ v.timer=room.timer;v.turnLeft=room.turnEndsAt&&room.S.winner===null?Math.max(0,room.turnEndsAt-Date.now()):null;v.players.forEach((q,i)=>{q.on=isOn(room.players[i]);});return v;}
 function sendTo(p,msg){for(const r of p.clients)r.write(`data: ${JSON.stringify(msg)}\n\n`);}
-function broadcast(room){room.last=Date.now();room.players.forEach((p,k)=>{if(isOn(p))sendTo(p,viewFor(room,k));});}
+// Relógio de inatividade: recomeça a cada ação de quem está jogando e quando a vez muda.
+function syncTimer(room){const S=room.S;if(!S||!room.timer||S.winner!==null){room.turnEndsAt=null;return;}
+ const p=S.players[S.cur],key=[S.cur,p.turns,S.seq,S.log.length,p.pos,S.actions].join(':');if(key!==room.turnKey){room.turnKey=key;room.turnEndsAt=Date.now()+room.timer*1000;}}
+function broadcast(room){room.last=Date.now();syncTimer(room);room.players.forEach((p,k)=>{if(isOn(p))sendTo(p,viewFor(room,k));});}
 function find(b){const room=rooms.get(String(b.code||'').toUpperCase().trim());if(!room)return{};
  return{room,k:room.players.findIndex(p=>p.token===b.token)};}
 
@@ -34,7 +38,7 @@ async function api(name,b,res){
  if(name==='ping')return json(res,200,{ok:true}); // as telas abertas mandam isso para o servidor não dormir
  if(name==='create'){
   const code=newCode(),token=newToken();
-  rooms.set(code,{code,deck:'300',players:[{name:cleanName(b.name)||'Pessoa 1',token,clients:new Set()}],S:null,last:Date.now()});
+  rooms.set(code,{code,deck:'300',timer:60,players:[{name:cleanName(b.name)||'Pessoa 1',token,clients:new Set()}],S:null,last:Date.now()});
   return json(res,200,{code,token});}
  const{room,k}=find(b);
  if(!room)return json(res,404,{err:'Não encontramos essa sala. Confira o código.'});
@@ -58,12 +62,27 @@ async function api(name,b,res){
   else r=Game.act(room.S,k,a);
   if(!r.ok)return json(res,400,{err:r.err});
   broadcast(room);return json(res,200,{ok:true});}
+ if(name==='config'){
+  if(k!==0)return json(res,403,{err:'Só quem criou a sala muda o tempo.'});
+  if(room.S)return json(res,409,{err:'A partida já começou.'});
+  room.timer=[0,30,60,120].includes(Number(b.timer))?Number(b.timer):0;broadcast(room);return json(res,200,{ok:true});}
+ if(name==='kick'){
+  if(k!==0)return json(res,403,{err:'Só quem criou a sala pode tirar alguém.'});
+  if(room.S)return json(res,409,{err:'A partida já começou.'});
+  const i=Number(b.seat);if(!(i>0&&i<room.players.length))return json(res,400,{err:'Pessoa não encontrada.'});
+  const[p]=room.players.splice(i,1);sendTo(p,{phase:'kicked'});for(const r of p.clients)r.end();broadcast(room);return json(res,200,{ok:true});}
  if(name==='leave'){
-  if(k===0&&(!room.S||room.S.winner!==null)){ // quem criou encerra a sala
+  if(k===0){ // quem criou encerra a sala (e a partida, se já começou)
    room.players.forEach((p,i)=>{if(i!==k)sendTo(p,{phase:'closed'});for(const r of p.clients)r.end();});rooms.delete(room.code);}
   else if(!room.S){const[p]=room.players.splice(k,1);for(const r of p.clients)r.end();broadcast(room);}
   return json(res,200,{ok:true});}
  return json(res,404,{err:'Rota desconhecida.'});}
+
+// ---------- convite: mostra a sala antes de entrar ----------
+function peek(res,u){
+ const room=rooms.get(String(u.searchParams.get('code')||'').toUpperCase().trim());
+ if(!room)return json(res,404,{err:'Essa sala não existe mais.'});
+ return json(res,200,{code:room.code,started:!!room.S,full:room.players.length>=MAX_PLAYERS,host:room.players[0].name,players:room.players.map(p=>p.name)});}
 
 // ---------- canal ao vivo (Server-Sent Events) ----------
 function stream(req,res,u){
@@ -89,11 +108,18 @@ const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://localhost');
   if(req.method==='GET'&&u.pathname==='/api/stream')return stream(req,res,u);
   if(u.pathname==='/health')return json(res,200,{ok:true,salas:rooms.size});
+  if(req.method==='GET'&&u.pathname==='/api/peek')return peek(res,u);
   if(req.method==='POST'&&u.pathname.startsWith('/api/'))return await api(u.pathname.slice(5),await readBody(req),res);
   if(req.method==='GET'||req.method==='HEAD')return serveStatic(u.pathname,res);
   res.writeHead(405);res.end();
  }catch(e){if(!res.headersSent)json(res,400,{err:'Pedido inválido.'});}
 });
+
+// Muito tempo sem jogar: a vez passa sozinha.
+setInterval(()=>{const now=Date.now();
+ for(const room of rooms.values()){const S=room.S;
+  if(S&&room.turnEndsAt&&S.winner===null&&now>=room.turnEndsAt){Game.skip(S,`A vez de ${S.players[S.cur].name} passou: muito tempo sem jogar.`);broadcast(room);}}
+},500).unref();
 
 // Mantém as conexões vivas e apaga salas abandonadas.
 setInterval(()=>{const now=Date.now();
