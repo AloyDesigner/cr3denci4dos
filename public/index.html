@@ -520,6 +520,15 @@ button.busy{position:relative;opacity:.75;cursor:progress}
 .qcard .confirm{width:100%;margin-top:12px;padding:15px;font-size:15px}
 .qcard .confirm:disabled{opacity:.45}
 @media(max-width:760px){.qcard .opt{min-height:60px;font-size:16px}.qcard .opts{gap:12px}}
+.myobj{display:none}
+@media(max-width:760px),(max-aspect-ratio:1/1){
+ .myobj{display:flex;align-items:center;gap:4px;padding:5px 6px;background:rgba(19,31,92,.55);cursor:zoom-in;min-width:0}
+ .myobj .mol{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--egg);opacity:.8;flex:none;max-width:72px;line-height:1.1}
+ .myobj .pchip{flex:0 1 auto;min-width:0}.myobj .pchip span{font-size:10px}}
+/* Presença marcada: fundo na cor da categoria, além da fichinha */
+.pchip.done{background:var(--cc);color:var(--cf);border-left-color:var(--peach)}
+.pchip.done span{color:var(--cf)}.pchip.done>svg:first-child{fill:var(--cf)}
+.orow.done{background:var(--tn)}.orow.done .oic{background:rgba(255,255,255,.7)}
 .sbtn{display:inline-flex;align-items:center;justify-content:center}
 .rbtn.sbtn{display:flex}
 .sbtn .ioff,.mute .sbtn .ion{display:none}.mute .sbtn .ioff{display:block}
@@ -534,7 +543,7 @@ button.busy{position:relative;opacity:.75;cursor:progress}
 </head>
 <body>
 <div class="table">
-  <header class="pbar"><div class="players" id="players"></div></header>
+  <header class="pbar"><div class="players" id="players"></div><div class="myobj" id="myObj"></div></header>
   <main class="felt" id="felt">
     <div class="stage"><svg id="board" viewBox="-34 -4 494 490" preserveAspectRatio="xMidYMid meet" aria-label="Tabuleiro"></svg></div>
     <div class="corner tl"><div class="cgrp" aria-label="Consultar"><button class="cbtn" id="bLog" title="Histórico (H)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></button><button class="cbtn" id="bRules" title="Regras (R)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 5 8 4.5 3 4.5v14c5 0 7.5.5 9 2 1.5-1.5 4-2 9-2v-14c-5 0-7.5.5-9 2z"/><path d="M12 6.5v14"/></svg><span>Regras</span></button><button class="cbtn kbonly" id="bKeys" title="Atalhos do teclado (K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Atalhos</span></button></div></div>
@@ -1163,6 +1172,9 @@ function render(){
  // pessoas no topo, sempre na ordem da vez
  $('players').className='players n'+V.players.length;$('players').innerHTML=V.players.map((q,k)=>pcard(k)).join('');
  $('turnDock').innerHTML=turnPanel();
+ {const k=MODE==='online'&&V.me>=0?V.me:V.cur,q=V.players[k];
+  $('myObj').innerHTML=`<span class="mol">${MODE==='online'?'Seu objetivo':'Objetivo de '+esc(q.name)}</span>`+q.obj.map(l=>{const cat=LOC_CAT[l],done=q.pres.includes(l);return`<span class="pchip${done?' done':''}" style="--cc:${CC[cat][0]};--cf:${CC[cat][1]}">${ico(CC[cat][2],10,'#131F5C')}<span>${shortN(l)}</span>${coin(done)}</span>`;}).join('');
+  $('myObj').onclick=()=>{flyFrom=$('myObj').getBoundingClientRect();openObj(k);};}
  {const u=$('bUndo');u.hidden=!(myTurn&&V.winner===null);u.disabled=!V.canUndo;u.onclick=()=>send({t:'undo'});}
  // painel do turno, dentro do lugar de quem está jogando
  const off=MODE==='online'&&p.on===false;
@@ -1175,23 +1187,33 @@ function render(){
  if(V.winner===null&&!myTurn&&off)ab.appendChild(btn('Pular a vez',async()=>{try{await post('/api/action',{code:ONL.code,token:ONL.token,action:{t:'skip'}});}catch(e){toast(e.message);}},false));
  const et=$('endTurn');et.disabled=V.winner!==null||!myTurn;et.hidden=!myTurn;et.onclick=()=>send({t:'end'});
  et.classList.toggle('glow',myTurn&&V.winner===null&&!V.pending&&V.actions<1);
- renderDialog();}
+ renderDialog();introObj();}
+// Na primeira vez de cada pessoa, o objetivo dela abre em tela cheia (uma vez por partida).
+const objSeen=new Set();
+function introObj(){if(!V||V.winner!==null||V.pending||uiDlg||!$('handoff').hidden)return;
+ const k=V.cur;if(MODE==='online'&&V.me!==k)return;const q=V.players[k];if(q.turns!==1)return;
+ const key=k+'|'+V.players.map(p=>p.obj.join()).join('|');if(objSeen.has(key))return;objSeen.add(key);
+ const c=document.querySelectorAll('.pcard')[k];if(c)flyFrom=c.getBoundingClientRect();openObj(k,true);}
 const SEATS={2:['BL','TR'],3:['BL','TL','TR'],4:['BL','TL','TR','BR'],5:['BL','ML','TL','TR','BR'],6:['BL','ML','TL','TR','MR','BR']};
 const CTXT={'Esportes':['#131F5C','#DCDDEA'],'Nutrição e Saúde':['#3F7A5C','#DCEBE2'],'Arte e Cultura':['#C24A2C','#F8DCD3']};
+const CHECK=(w,c)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="${c}" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+const TINT={'Esportes':'#CDD3EE','Nutrição e Saúde':'#CBE3D5','Arte e Cultura':'#F7D3C7'};
 const coin=on=>on?`<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.5" fill="#C8922A"/><circle cx="12" cy="12" r="10" fill="#F2C94C"/><circle cx="12" cy="12" r="7.5" fill="#E7B53B" stroke="#F8DF8B" stroke-width=".8"/><text x="12" y="16.2" text-anchor="middle" font-size="11" font-weight="900" fill="#7A1114" font-family="Archivo, sans-serif">S</text></svg>`
  :`<svg class="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="none" stroke="#b9b29c" stroke-width="1.2" stroke-dasharray="2.5 2"/></svg>`;
 const BAND=`<svg viewBox="0 0 70 34"><path d="M6 9h58a5 5 0 0 1 0 16H6a5 5 0 0 1 0-16z" fill="#F5DC2C" stroke="#D8BC12"/><path d="M8 25h50" stroke="#D8BC12" stroke-width="1.5"/><path d="M27 15c3-4 11-5 17-2" fill="none" stroke="#333" stroke-width=".9"/><text x="35" y="22.5" text-anchor="middle" font-size="9.5" fill="#222" font-family="'Segoe Script','Brush Script MT','Comic Sans MS',cursive">Sesc</text></svg>`;
 function objCard(q,k,big){
  return`<div class="objc${big?' big':''}" ${big?'':`onclick="openObj(${k})"`}>${big?`<div class="brand"><span>jogo de tabuleiro</span>${LOGO_SM}</div>`:''}<div class="ohd">Objetivo <i>Marque presença:</i></div>${q.obj.map(l=>{const cat=LOC_CAT[l],[bg,,ic]=CC[cat],[ck,ct]=CTXT[cat];
   const tag=NEED_CRED.has(l)?'<i class="tl">Credencial</i><i class="ts">Cred.</i>':NEED_EXAM.has(l)?'<i class="tl">Exame médico</i><i class="ts">Exame</i>':'';
-  return`<div class="orow" style="--cc:${bg};--ck:${ck};--ct:${ct}"><span class="oic">${ico(ic,14,'#131F5C')}</span><span class="onm"><b>${l}</b><small>${cat}</small></span>${tag?`<span class="tag">${tag}</span>`:''}${coin(q.pres.includes(l))}</div>`;}).join('')}
+  const done=q.pres.includes(l);
+  return`<div class="orow${done?' done':''}" style="--tn:${TINT[cat]};--cf:${CC[cat][1]};--cc:${bg};--ck:${ck};--ct:${ct}"><span class="oic">${ico(ic,14,'#131F5C')}</span><span class="onm"><b>${l}</b><small>${cat}</small></span>${tag?`<span class="tag">${tag}</span>`:''}${coin(q.pres.includes(l))}</div>`;}).join('')}
   <div class="ofoot"><span>${q.objLen} Presenças · qualquer ordem</span><span>${q.got} de ${q.objLen}</span></div></div>`;}
 function objMini(q,k){
  return`<div class="objmini" onclick="openObj(${k})" title="Ver objetivo"><div class="omh">Objetivo</div>${q.obj.map(l=>{const cat=LOC_CAT[l];
   return`<div class="omr" style="--cc:${CC[cat][0]}">${ico(CC[cat][2],10,'#131F5C')}<span>${shortN(l)}</span>${coin(q.pres.includes(l))}</div>`;}).join('')}
   <div class="omf">${q.got} de ${q.objLen}</div></div>`;}
-function openObj(k){const q=V.players[k],mine=k===V.me&&MODE==='online'||MODE==='local'&&k===V.cur;
- uiDlg=`<div class="bigobj">${objCard(q,k,true)}</div><div class="modal">${mine?'':`<p><b>Objetivo de ${esc(q.name)}</b></p>`}<button class="sec" data-a="ui-close">Fechar</button></div>`;
+function openObj(k,intro){const q=V.players[k],mine=k===V.me&&MODE==='online'||MODE==='local'&&k===V.cur;
+ uiDlg=intro?`<div class="bigobj">${objCard(q,k,true)}</div><div class="modal"><span class="rh">${MODE==='local'?esc(q.name)+', este é o seu objetivo':'Este é o seu objetivo'}</span><p>Faça Presença em todos estes locais para vencer. Ele fica sempre à vista no seu cartão, no topo da tela.</p><button data-a="ui-close">Bora jogar</button></div>`
+  :`<div class="bigobj">${objCard(q,k,true)}</div><div class="modal">${mine?'':`<p><b>Objetivo de ${esc(q.name)}</b></p>`}<button class="sec" data-a="ui-close">Fechar</button></div>`;
  renderDialog();}
 function seat(k){const q=V.players[k],cur=k===V.cur,me=k===V.me;
  const cards=[objMini(q,k)];
@@ -1208,9 +1230,9 @@ const PAWN_SVG=(c,w)=>`<svg viewBox="-12 -16 24 28" width="${w}"><polygon points
 const ink=c=>{const n=parseInt(c.slice(1),16),r=n>>16,g=n>>8&255,b=n&255;return(.299*r+.587*g+.114*b)/255>.55?'#131F5C':'#fff';};
 // cartão de cada pessoa, na faixa do topo: o objetivo abre no clique (e aparece na primeira rodada)
 function pcard(k){const q=V.players[k],cur=k===V.cur,me=MODE==='online'&&k===V.me,off=MODE==='online'&&q.on===false;
- const fr=kind=>freshUntil[k+kind]>Date.now()?' fresh':'',first=V.players[0].turns<=1&&V.winner===null;
+ const fr=kind=>freshUntil[k+kind]>Date.now()?' fresh':'',first=true;
  const chips=first?`<div class="pchips">${q.obj.map(l=>{const cat=LOC_CAT[l],done=q.pres.includes(l);
-  return`<span class="pchip" style="--cc:${CC[cat][0]}">${ico(CC[cat][2],9,'#131F5C')}<span>${shortN(l)}</span>${coin(done)}</span>`;}).join('')}</div>`:'';
+  return`<span class="pchip${done?' done':''}" style="--cc:${CC[cat][0]};--cf:${CC[cat][1]}" title="${esc(l)}${done?' · Presença marcada':''}">${ico(CC[cat][2],9,'#131F5C')}<span>${shortN(l)}</span>${coin(done)}</span>`;}).join('')}</div>`:'';
  const items=(q.cred?`<span class="pit cred${fr('cred')}" onclick="event.stopPropagation();flyFrom=this.getBoundingClientRect();openItem('cred',${k})" title="Credencial Plena">${ico(IC.badge,18,'#131F5C')}</span>`:'')
   +(q.exam?`<span class="pit exam${fr('exam')}" onclick="event.stopPropagation();flyFrom=this.getBoundingClientRect();openItem('exam',${k})" title="Exame médico">${BAND}</span>`:'');
  const state=cur&&V.winner===null?`<span class="pstate">${me?'Sua vez':'Jogando agora'}</span>`:off?'<span class="pstate off">Fora da mesa</span>':'';
