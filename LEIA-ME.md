@@ -79,6 +79,20 @@ Funcionam no computador e não aparecem na tela.
 - Acerto, erro, item, vez e vitória são sons sintetizados no próprio navegador, sem arquivo.
 - O botão de alto-falante, no topo, abre o controle de som, com volumes separados para música e efeitos. A escolha fica salva no aparelho.
 
+## Jogar contra a máquina (modo neste aparelho)
+
+Na tela do novo jogo, a mesa começa com 2 lugares (ou com a última mesa usada neste navegador). O botão **+ Adicionar pessoa** abre novos lugares até 6, e o **×** de cada linha remove um lugar (mínimo de 2). Cada lugar tem um seletor **Pessoa | Máquina**.
+
+Por enquanto, a máquina joga sempre no nível Médio. Os níveis já existem em `public/bot.js` e voltam para a tela quando a escolha for liberada:
+
+| Nível | Acerta o Desafio | Como anda |
+|---|---|---|
+| Fácil | cerca de 45% | às vezes anda sem rumo |
+| Médio (padrão) | cerca de 70% | quase sempre pelo melhor caminho |
+| Difícil | cerca de 90% | sempre pelo melhor caminho |
+
+A máquina só usa o que poderia saber: as peças reveladas, as que ela espiou e os objetivos, que são abertos. Ela joga sozinha, uma ação por vez, num ritmo que dá para acompanhar. Com uma pessoa só na mesa, não aparece a tela de passar o aparelho. A lógica fica em `public/bot.js`.
+
 ## Segredos (não conte para a mesa)
 
 Três jeitos de molhar o tabuleiro. No on-line, toda a sala vê a água e a mensagem, e o efeito pode acontecer no máximo uma vez a cada 6 segundos.

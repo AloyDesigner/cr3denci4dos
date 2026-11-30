@@ -65,6 +65,9 @@ const maxActions=(S,p)=>3+(p.cred&&p.credTurn<p.turns?1:0);
 const cap=(S,n)=>n==='REC'?99:(S.nodes[n].loc?2:1);
 const occ=(S,n,ex)=>S.players.filter((p,k)=>p.pos===n&&k!==ex).length;
 const room=(S,n,ex)=>occ(S,n,ex)<cap(S,n);
+// Ponto de partida do movimento: onde a pessoa estava antes de andar (início do turno ou última ação feita).
+// Enquanto ela só anda, pode trocar de destino livremente entre as casas que estavam ao alcance desse ponto.
+function anchor(S){const p=S.players[S.cur],moved=S.undo.reduce((t,u)=>t+u.d,0);return{pos:S.undo.length?S.undo[0].pos:p.pos,budget:S.actions+moved};}
 function dist(S,src){const d={[src]:0},q=[src];while(q.length){const x=q.shift();for(const y of S.nadj[x])if(!(y in d)&&y!=='REC'){d[y]=d[x]+1;q.push(y);}}return d;}
 function canChallenge(S,p,loc){
  if(loc===CENTRAL)return[false,'A Central de Atendimento não tem Desafio.'];
@@ -92,10 +95,13 @@ function act(S,seat,a){
  case'move':{
   if(pd)return fail('Feche a janela aberta primeiro.');
   const to=String(a.to||'');
-  if(!S.nodes[to]||to==='REC'||to===p.pos)return fail('Esse movimento não vale.');
-  const d=dist(S,p.pos)[to];
-  if(d===undefined||d>S.actions||!room(S,to,S.cur))return fail('Não dá para chegar aí agora.');
-  S.undo.push({pos:p.pos,d});p.pos=to;S.actions-=d;addLog(S,`${p.name} andou ${d} espaço${d>1?'s':''}.`);return OK;}
+  const A=anchor(S);
+  if(!S.nodes[to]||to===p.pos||to==='REC'&&to!==A.pos)return fail('Esse movimento não vale.');
+  if(to===A.pos){p.pos=to;S.actions=A.budget;S.undo=[];addLog(S,`${p.name} voltou para onde estava.`);return OK;}
+  const d=dist(S,A.pos)[to];
+  if(d===undefined||d>A.budget||!room(S,to,S.cur))return fail('Não dá para chegar aí agora.');
+  const again=S.undo.length>0;S.undo=[{pos:A.pos,d}];p.pos=to;S.actions=A.budget-d;
+  addLog(S,again?`${p.name} mudou o caminho: ${d} espaço${d>1?'s':''} desde o ponto de partida.`:`${p.name} andou ${d} espaço${d>1?'s':''}.`);return OK;}
  case'spy':{
   if(pd)return fail('Feche a janela aberta primeiro.');
   if(!n.loc||S.revealed[n.id]||p.known.includes(n.id))return fail('Não há peça para espiar aqui.');
@@ -169,7 +175,7 @@ function view(S,me){
   o.pts=n.pts;if(n.loc){o.piece=true;o.rev=!!S.revealed[n.id];o.kn=!!(mine&&mine.known.includes(n.id));if(o.rev||o.kn)o.loc=n.loc;}return o;});
  const reach={},copies={},blocked={}; // blocked: ao alcance, mas lotado
  for(const n of nodes)if(n.loc&&n.loc!==CENTRAL)copies[n.loc]=S.copies[n.loc];
- if(me===cur&&S.winner===null&&!pd){const d=dist(S,p.pos);for(const id in d)if(id!==p.pos&&d[id]<=S.actions){if(room(S,id,cur))reach[id]=d[id];else blocked[id]=true;}}
+ if(me===cur&&S.winner===null&&!pd){const A=anchor(S),d=dist(S,A.pos);for(const id in d)if(id!==p.pos&&id!==A.pos&&d[id]<=A.budget){if(room(S,id,cur))reach[id]=d[id];else blocked[id]=true;}}
  let here=null;
  if(me===cur){const n=S.nodes[p.pos];if(n.loc){const rev=!!S.revealed[n.id],kn=p.known.includes(n.id);
   here={piece:true,rev,known:kn,loc:rev||kn?n.loc:null,can:rev||kn?canChallenge(S,p,n.loc):null};}else here={piece:false};}
@@ -177,7 +183,9 @@ function view(S,me){
  if(pd&&!(pd.kind==='spy'&&pd.who!==me))pend=Object.assign({},pd);
  return{cur,me,actions:S.actions,max:maxActions(S,p),winner:S.winner,deck:S.deckMode,log:S.log.slice(-80),
   nodes,reach,blocked,here,pending:pend,copies,canUndo:me===cur&&!pd&&S.winner===null&&S.undo.length>0,
-  undoTo:me===cur&&!pd&&S.winner===null&&S.undo.length?S.undo[S.undo.length-1].pos:null, // de onde a pessoa veio: tocar ali desfaz o movimento
+  undoTo:me===cur&&!pd&&S.winner===null&&S.undo.length?S.undo[S.undo.length-1].pos:null,
+  budget:me===cur?anchor(S).budget:null, // ações do ponto de partida
+  adj:me===cur?(S.nadj[p.pos]||[]).slice():[], // vizinhos de onde o pino está (para andar com as setas) // de onde a pessoa veio: tocar ali desfaz o movimento
 
   players:S.players.map((q,k)=>({name:q.name,color:q.color,pos:q.pos,objLen:q.obj.length,
    got:q.pres.filter(l=>q.obj.includes(l)).length,obj:q.obj.slice(),turns:q.turns,pres:q.pres.slice(),cred:q.cred,exam:q.exam}))};}
