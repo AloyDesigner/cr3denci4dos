@@ -93,6 +93,10 @@ Por enquanto, a máquina joga sempre no nível Médio. Os níveis já existem em
 
 A máquina só usa o que poderia saber: as peças reveladas, as que ela espiou e os objetivos, que são abertos. Ela joga sozinha, uma ação por vez, num ritmo que dá para acompanhar. Com uma pessoa só na mesa, não aparece a tela de passar o aparelho. A lógica fica em `public/bot.js`.
 
+## Tela de vitória
+
+Quando alguém completa o objetivo, a tela mostra um selo de VITÓRIA com confete, quanto tempo e quantos turnos durou a partida, e um ranking com todas as pessoas: peças espiadas, casas andadas, acertos e erros no Desafio, e itens pegos (Credencial Plena e Exame médico). Cada pessoa também pode ganhar um título divertido pelo seu estilo de jogo: **Enciclopédia Ambulante** (acertou todos os Desafios que tentou), **Olho de Lince** (quem mais espiou), **Maratonista** (quem mais andou) ou **Raposa da Recepção**. A lógica de estatísticas e títulos fica em `gameStats()`, no `public/game.js`.
+
 ## Segredos (não conte para a mesa)
 
 Três jeitos de molhar o tabuleiro. No on-line, toda a sala vê a água e a mensagem, e o efeito pode acontecer no máximo uma vez a cada 6 segundos.
@@ -102,6 +106,19 @@ Três jeitos de molhar o tabuleiro. No on-line, toda a sala vê a água e a mens
 - **Sorte:** ao marcar Presença na Piscina ou na Comedoria, há 1 chance em 10 de derramar (`FX_CHANCE`, no `index.html`).
 
 A água seca sozinha em uns 25 segundos.
+
+## Métricas de uso (opcional)
+
+O jogo pode mandar eventos de uso para o [PostHog](https://posthog.com) (tem plano gratuito) para você entender como as pessoas estão jogando: em qual tela elas ficam mais tempo, quanto dura cada turno, quais ações usam mais, se acertam ou erram o Desafio, se abrem as regras, se acham o segredo da água, e quanto tempo e turnos cada partida leva.
+
+Por padrão isso está **desligado**: nada é carregado nem enviado enquanto a chave não for preenchida. Para ativar:
+
+1. Crie uma conta gratuita em [posthog.com](https://posthog.com) e um projeto.
+2. Copie a "Project API Key" do projeto.
+3. Abra `public/index.html`, procure por `const POSTHOG_KEY=''` e cole a chave entre as aspas. Se o projeto não for na região padrão (US), ajuste também `POSTHOG_HOST` para o endereço que o PostHog mostrar.
+4. Suba o arquivo de novo (ou mexa direto no `index.template.html` da pasta `tools` e rode `build.py`, se preferir manter o processo de build).
+
+Nenhum evento leva o nome de quem está jogando — só contagens e escolhas (por exemplo, "respondeu o Desafio, acertou, categoria Esportes"). Erros do JavaScript também são enviados, para ajudar a pegar bugs que aconteceram na tela de alguém.
 
 ## Limites deste protótipo
 
