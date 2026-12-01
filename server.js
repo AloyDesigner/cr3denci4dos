@@ -17,7 +17,8 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 const newCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c;do{c='';for(let i=0;i<4;i++)c+=A[crypto.randomInt(A.length)];}while(rooms.has(c));return c;};
 const newToken=()=>crypto.randomBytes(16).toString('hex');
 const cleanName=s=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,20);
-const isOn=p=>p.clients.size>0;
+// Ligada: canal ao vivo aberto ou, no plano B, consultou /api/state há pouco.
+const isOn=p=>p.clients.size>0||Date.now()-(p.seen||0)<8000;
 function json(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(obj));}
 function readBody(req){return new Promise((ok,no)=>{let d='';req.on('data',c=>{d+=c;if(d.length>10000){no(new Error('grande demais'));req.destroy();}});
  req.on('end',()=>{try{ok(d?JSON.parse(d):{});}catch(e){no(e);}});req.on('error',no);});}
@@ -97,11 +98,22 @@ function peek(res,u){
 function stream(req,res,u){
  const{room,k}=find({code:u.searchParams.get('code'),token:u.searchParams.get('token')});
  if(!room||k<0)return json(res,404,{err:'Sala não encontrada.'});
- res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','Connection':'keep-alive','X-Accel-Buffering':'no'});
- res.write('retry: 2000\n\n');
+ // no-transform e identity: impede que o proxy da hospedagem comprima (e segure) o canal ao vivo.
+ res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store, no-transform','Content-Encoding':'identity','Connection':'keep-alive','X-Accel-Buffering':'no'});
+ if(res.flushHeaders)res.flushHeaders();
+ // 2 KB de comentário no começo: alguns proxies só repassam o fluxo depois de juntar um pedaço.
+ res.write(':'+' '.repeat(2048)+'\nretry: 2000\n\n');
  const p=room.players[k];p.clients.add(res);
  broadcast(room);
  req.on('close',()=>{p.clients.delete(res);if(rooms.has(room.code))broadcast(room);});}
+
+// ---------- plano B: estado da sala por consulta, quando o canal ao vivo não chega ----------
+function state(res,u){
+ const{room,k}=find({code:u.searchParams.get('code'),token:u.searchParams.get('token')});
+ if(!room||k<0)return json(res,404,{err:'Sala não encontrada.'});
+ const p=room.players[k],was=isOn(p);p.seen=Date.now();
+ if(!was)broadcast(room);
+ return json(res,200,viewFor(room,k));}
 
 // ---------- arquivos da página ----------
 function serveStatic(pathname,res,req){
@@ -132,6 +144,7 @@ const server=http.createServer(async(req,res)=>{
   // /health responde a qualquer site: a página de entrada no GitHub usa isso para saber se o servidor já acordou.
   if(u.pathname==='/health'){res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});return res.end(JSON.stringify({ok:true,salas:rooms.size}));}
   if(req.method==='GET'&&u.pathname==='/api/peek')return peek(res,u);
+  if(req.method==='GET'&&u.pathname==='/api/state')return state(res,u);
   if(req.method==='POST'&&u.pathname.startsWith('/api/'))return await api(u.pathname.slice(5),await readBody(req),res);
   if(req.method==='GET'||req.method==='HEAD')return serveStatic(u.pathname,res,req);
   res.writeHead(405);res.end();
