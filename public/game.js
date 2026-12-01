@@ -51,8 +51,9 @@ function newGame(names,deck,Q){
  for(const t of REC_TRIS){sets.REC.add(nodeOf[t]);sets[nodeOf[t]].add('REC');}
  const nadj={};for(const n in sets)nadj[n]=[...sets[n]];
  const objs=shuffle(OBJ.slice());
- const S={nodes,nadj,revealed:{},copies:{},decks:buildDecks(Q,deck),deckMode:deck,
-  players:names.map((n,k)=>({name:n,color:PAWN[k],pos:'REC',obj:objs[k],pres:[],cred:false,credTurn:null,exam:false,known:[],turns:0})),
+ const S={nodes,nadj,revealed:{},copies:{},decks:buildDecks(Q,deck),deckMode:deck,startedAt:Date.now(),
+  players:names.map((n,k)=>({name:n,color:PAWN[k],pos:'REC',obj:objs[k],pres:[],cred:false,credTurn:null,exam:false,known:[],turns:0,
+   stats:{spied:0,walked:0,right:0,wrong:0,items:0}})),
   cur:0,actions:0,winner:null,log:[],pending:null,curQ:null,seq:0,undo:[]};
  for(const l in LOC_CAT)S.copies[l]=3;
  addLog(S,`Partida com ${names.length} pessoas. Todo mundo está na Recepção.`);
@@ -78,7 +79,22 @@ function canChallenge(S,p,loc){
  if(S.copies[loc]<=0)return[false,'Acabaram as Presenças deste local.'];
  if(!S.decks[LOC_CAT[loc]].length)return[false,'Acabaram as cartas desta categoria.'];
  return[true,''];}
-function startTurn(S){const p=P(S);p.turns++;S.undo=[];S.actions=maxActions(S,p);addLog(S,`${p.name} começa o turno com ${S.actions} ações.`);}
+function startTurn(S){const p=P(S);p.turns++;S.turnCount=(S.turnCount||0)+1;S.undo=[];S.actions=maxActions(S,p);addLog(S,`${p.name} começa o turno com ${S.actions} ações.`);}
+// Resumo da partida para a tela de vitória: duração, turnos e um título divertido por pessoa.
+function gameStats(S){
+ const rows=S.players.map((p,k)=>({k,name:p.name,color:p.color,...p.stats,win:k===S.winner}));
+ const top=(key,min)=>rows.reduce((b,r)=>r[key]>=(min||1)&&(!b||r[key]>b[key])?r:b,null);
+ const perfect=rows.filter(r=>r.right>0&&r.wrong===0);
+ const best=(perfect.length?perfect.reduce((b,r)=>!b||r.right>b.right?r:b):null);
+ const lince=top('spied'),marat=top('walked');
+ const titles={};
+ if(best)titles[best.k]='Enciclopédia Ambulante';
+ if(lince&&!titles[lince.k])titles[lince.k]='Olho de Lince';
+ if(marat&&!titles[marat.k])titles[marat.k]='Maratonista';
+ const raposa=rows.find(r=>!titles[r.k]&&r.items>=2)||rows.find(r=>!titles[r.k]);
+ if(raposa)titles[raposa.k]='Raposa da Recepção';
+ return{ms:Date.now()-S.startedAt,turns:S.turnCount||0,
+  players:rows.map(r=>({k:r.k,name:r.name,color:r.color,spied:r.spied,walked:r.walked,right:r.right,wrong:r.wrong,items:r.items,win:r.win,title:titles[r.k]||''}))};}
 function nextTurn(S){S.cur=(S.cur+1)%S.players.length;startTurn(S);}
 function giveCred(S,p){if(!p.cred){p.cred=true;p.credTurn=p.turns;addLog(S,`${p.name} pegou a Credencial Plena.`);}}
 function giveExam(S,p){if(!p.exam){p.exam=true;addLog(S,`${p.name} pegou o Exame médico.`);}}
@@ -97,16 +113,16 @@ function act(S,seat,a){
   const to=String(a.to||'');
   const A=anchor(S);
   if(!S.nodes[to]||to===p.pos||to==='REC'&&to!==A.pos)return fail('Esse movimento não vale.');
-  if(to===A.pos){p.pos=to;S.actions=A.budget;S.undo=[];addLog(S,`${p.name} voltou para onde estava.`);return OK;}
+  if(to===A.pos){const prev=S.undo.reduce((t,u)=>t+u.d,0);p.stats.walked-=prev;p.pos=to;S.actions=A.budget;S.undo=[];addLog(S,`${p.name} voltou para onde estava.`);return OK;}
   const d=dist(S,A.pos)[to];
   if(d===undefined||d>A.budget||!room(S,to,S.cur))return fail('Não dá para chegar aí agora.');
-  const again=S.undo.length>0;S.undo=[{pos:A.pos,d}];p.pos=to;S.actions=A.budget-d;
+  const prev=S.undo.reduce((t,u)=>t+u.d,0);const again=S.undo.length>0;S.undo=[{pos:A.pos,d}];p.pos=to;S.actions=A.budget-d;p.stats.walked+=d-prev;
   addLog(S,again?`${p.name} mudou o caminho: ${d} espaço${d>1?'s':''} desde o ponto de partida.`:`${p.name} andou ${d} espaço${d>1?'s':''}.`);return OK;}
  case'spy':{
   if(pd)return fail('Feche a janela aberta primeiro.');
   if(!n.loc||S.revealed[n.id]||p.known.includes(n.id))return fail('Não há peça para espiar aqui.');
   if(S.actions<1)return fail('Acabaram as ações deste turno.');
-  S.actions--;p.known.push(n.id);S.undo=[];addLog(S,`${p.name} espiou uma peça.`);
+  S.actions--;p.known.push(n.id);p.stats.spied++;S.undo=[];addLog(S,`${p.name} espiou uma peça.`);
   const loc=n.loc;
   if(loc===CENTRAL){S.revealed[n.id]=true;giveCred(S,p);setPending(S,{kind:'spy',loc,special:'central'});return OK;}
   if(loc===MED){S.revealed[n.id]=true;giveExam(S,p);}
@@ -136,9 +152,9 @@ function act(S,seat,a){
   const q=S.curQ,loc=pd.loc,right=k===q.a;
   S.decks[pd.cat].push(q);S.curQ=null;
   const res={kind:'result',loc,cat:pd.cat,d:pd.d,q:pd.q,o:pd.o,k,a:q.a,ok:right,inObj:p.obj.includes(loc),win:false};
-  if(right){p.pres.push(loc);S.copies[loc]--;addLog(S,`${p.name} acertou e marcou presença em ${loc}.`);
-   if(p.obj.every(l=>p.pres.includes(l))){S.winner=S.cur;res.win=true;res.obj=p.obj.slice();addLog(S,`${p.name} completou o objetivo e venceu!`);}}
-  else addLog(S,`${p.name} errou o Desafio de ${loc}.`);
+  if(right){p.stats.right++;p.pres.push(loc);S.copies[loc]--;addLog(S,`${p.name} acertou e marcou presença em ${loc}.`);
+   if(p.obj.every(l=>p.pres.includes(l))){S.winner=S.cur;res.win=true;res.obj=p.obj.slice();res.stats=gameStats(S);addLog(S,`${p.name} completou o objetivo e venceu!`);}}
+  else{p.stats.wrong++;addLog(S,`${p.name} errou o Desafio de ${loc}.`);}
   setPending(S,res);return OK;}
  case'close':
   if(!pd||pd.kind!=='result')return fail('Nada para fechar.');
@@ -146,13 +162,13 @@ function act(S,seat,a){
  case'take':
   if(pd)return fail('Feche a janela aberta primeiro.');
   if(!n.loc||!S.revealed[n.id])return fail('Não há item aqui.');
-  if(n.loc===CENTRAL&&!p.cred){giveCred(S,p);S.undo=[];return OK;}
-  if(n.loc===MED&&!p.exam){giveExam(S,p);S.undo=[];return OK;}
+  if(n.loc===CENTRAL&&!p.cred){giveCred(S,p);p.stats.items++;S.undo=[];return OK;}
+  if(n.loc===MED&&!p.exam){giveExam(S,p);p.stats.items++;S.undo=[];return OK;}
   return fail('Você já tem este item.');
  case'undo':{
   if(pd)return fail('Feche a janela aberta primeiro.');
   const u=S.undo.pop();if(!u)return fail('Não há movimento para desfazer.');
-  p.pos=u.pos;S.actions+=u.d;addLog(S,`${p.name} desfez o último movimento.`);return OK;}
+  p.pos=u.pos;S.actions+=u.d;p.stats.walked-=u.d;addLog(S,`${p.name} desfez o último movimento.`);return OK;}
  case'end':
   if(pd&&pd.kind==='question')return fail('Responda o Desafio primeiro.');
   setPending(S,null);addLog(S,`${p.name} passou a vez.`);nextTurn(S);return OK;
