@@ -176,6 +176,13 @@ button.ghost{background:rgba(238,232,214,.1);color:var(--egg);box-shadow:inset 0
  .mc,.seat.cur .mc{width:40px;height:58px}.mc.item b,.mc .tab{font-size:6px}.mc.item svg{width:18px;height:18px}
 }
 
+#lbList li.sk{opacity:.85}
+.skbar{display:block;height:12px;background:linear-gradient(90deg,#e7e1cf 25%,#f4efe2 50%,#e7e1cf 75%);background-size:200% 100%;animation:skm 1.2s linear infinite}
+@keyframes skm{0%{background-position:100% 0}100%{background-position:-100% 0}}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;margin-right:4px;animation:spn .8s linear infinite}
+@keyframes spn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.skbar,.spin{animation:none}}
+
 /* menu e modo on-line */
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:0;box-shadow:inset 0 0 0 2px var(--navy)}
 .modes button{background:#fff;color:var(--navy)}
@@ -955,7 +962,7 @@ const pawnIcon=(c,w=22)=>`<svg viewBox="-12 -16 24 28" width="${w}"><polygon poi
 // Recado que sobrevive ao recarregar a página.
 const flash=t=>{try{sessionStorage.setItem('cr3:flash',t)}catch(e){}};
 // Botão ocupado; depois de 3 s avisa que o servidor pode estar acordando.
-async function busy(btn,label,msgEl,fn){const old=btn.textContent;btn.disabled=true;btn.classList.add('busy');btn.textContent=label;
+async function busy(btn,label,msgEl,fn){const old=btn.textContent;btn.disabled=true;btn.classList.add('busy');btn.innerHTML='<span class="spin" aria-hidden="true"></span> '+label;
  const t=setTimeout(()=>{if(msgEl){msgEl.classList.remove('err');msgEl.textContent='Acordando o servidor. Na primeira vez do dia, isso leva até 1 minuto.';}},3000);
  try{return await fn();}finally{clearTimeout(t);btn.disabled=false;btn.classList.remove('busy');btn.textContent=old;}}
 const showErr=(el,t)=>{el.classList.add('err');el.textContent=t;};
@@ -965,10 +972,11 @@ function connect(code,token){
  if(ONL&&ONL.es)ONL.es.close();
  MODE='online';ONL={code,token};store.set('cr3:'+code,token);store.set('cr3:last',code);
  history.replaceState(null,'','?sala='+code);
+ if(!V)lobbySkeleton(code);
  const es=new EventSource(`/api/stream?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`);ONL.es=es;
  es.onmessage=e=>{es.got=true;stopPoll();fromServer(JSON.parse(e.data));};
  // Plano B: se o canal ao vivo não entregar nada em 5 s (proxy da hospedagem segurando), consulta o estado a cada 1,5 s.
- clearTimeout(connect.fb);connect.fb=setTimeout(()=>{if(!es.got&&ONL&&ONL.es===es&&!leaving)startPoll(code,token,es);},5000);
+ clearTimeout(connect.fb);connect.fb=setTimeout(()=>{if(!es.got&&ONL&&ONL.es===es&&!leaving)startPoll(code,token,es);},3000);
  // Hospedagens gratuitas desligam o servidor quando ninguém fala com ele.
  // Enquanto esta tela estiver aberta, ela dá sinal de vida a cada 4 minutos.
  clearInterval(connect.hb);connect.hb=setInterval(()=>{fetch('/api/ping',{method:'POST'}).catch(()=>{});},240000);
@@ -978,6 +986,12 @@ function connect(code,token){
   if(leaving||!ONL||ONL.es!==es)return;
   if(gone){forget(code);flash('Essa sala não existe mais. O servidor pode ter reiniciado.');backToMenu();}
   else setTimeout(()=>{if(!leaving&&ONL&&ONL.es===es)connect(code,token);},2000);};}
+// Lobby provisório: aparece assim que a sala existe, enquanto a conexão ao vivo chega.
+function lobbySkeleton(code){$('setup').hidden=false;setPane('paneLobby');lobbyNames=null;
+ $('lbCode').textContent=code;$('lbCount').textContent='Na mesa · …';
+ $('lbList').innerHTML=Array.from({length:3},(_,i)=>`<li class="sk" aria-hidden="true">${pawnIcon('#d9d3c2')}<span class="skbar" style="width:${[55,40,48][i]}%"></span></li>`).join('');
+ $('lbMsg').classList.remove('err');$('lbMsg').innerHTML='<span class="spin" aria-hidden="true"></span> Conectando à sala…';$('lbMsg').setAttribute('role','status');
+ $('bBegin').hidden=false;$('bBegin').disabled=true;$('lbTimer').hidden=true;$('lbTimerTxt').textContent='';$('bLeave').textContent='Sair da sala';$('bShare').hidden=!navigator.share;}
 let pollT=null,lastRaw='';
 function stopPoll(){clearInterval(pollT);pollT=null;}
 function startPoll(code,token,es){if(pollT)return;track('canal_plano_b',{});
@@ -1030,10 +1044,11 @@ async function quitGame(){
  if(MODE==='online'&&ONL){try{await post('/api/leave',{code:ONL.code,token:ONL.token});}catch(e){}forget(ONL.code);}
  backToMenu();}
 function backToMenu(){clearTimeout(botTimer);botTimer=null;BOTS={};if(MODE==='online'){try{sessionStorage.setItem('cr3:tab','online')}catch(e){}}if(ONL&&ONL.es)ONL.es.close();ONL=null;MODE=null;V=null;S=null;history.replaceState(null,'',location.pathname);location.reload();}
-async function createRoom(){const name=$('onName').value.trim();if(!name){showErr($('onMsg'),'Escreva seu nome para criar a sala.');$('onName').focus();return;}
+async function createRoom(){if($('bCreate').disabled)return;const name=$('onName').value.trim();if(!name){showErr($('onMsg'),'Escreva seu nome para criar a sala.');$('onName').focus();return;}
  store.set('cr3:name',name);
  try{const r=await busy($('bCreate'),'Criando a sala…',$('onMsg'),()=>post('/api/create',{name}));connect(r.code,r.token);}catch(e){showErr($('onMsg'),e.message);}}
 async function joinRoom(name,code,btn,msg){
+ if(btn.disabled)return;
  if(!name){showErr(msg,'Escreva seu nome para entrar.');return;}
  if(code.length!==4){showErr(msg,'O código da sala tem 4 letras.');return;}
  store.set('cr3:name',name);
