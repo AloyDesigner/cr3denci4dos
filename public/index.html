@@ -966,7 +966,9 @@ function connect(code,token){
  MODE='online';ONL={code,token};store.set('cr3:'+code,token);store.set('cr3:last',code);
  history.replaceState(null,'','?sala='+code);
  const es=new EventSource(`/api/stream?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`);ONL.es=es;
- es.onmessage=e=>onServer(JSON.parse(e.data));
+ es.onmessage=e=>{es.got=true;stopPoll();fromServer(JSON.parse(e.data));};
+ // Plano B: se o canal ao vivo não entregar nada em 5 s (proxy da hospedagem segurando), consulta o estado a cada 1,5 s.
+ clearTimeout(connect.fb);connect.fb=setTimeout(()=>{if(!es.got&&ONL&&ONL.es===es&&!leaving)startPoll(code,token,es);},5000);
  // Hospedagens gratuitas desligam o servidor quando ninguém fala com ele.
  // Enquanto esta tela estiver aberta, ela dá sinal de vida a cada 4 minutos.
  clearInterval(connect.hb);connect.hb=setInterval(()=>{fetch('/api/ping',{method:'POST'}).catch(()=>{});},240000);
@@ -976,6 +978,17 @@ function connect(code,token){
   if(leaving||!ONL||ONL.es!==es)return;
   if(gone){forget(code);flash('Essa sala não existe mais. O servidor pode ter reiniciado.');backToMenu();}
   else setTimeout(()=>{if(!leaving&&ONL&&ONL.es===es)connect(code,token);},2000);};}
+let pollT=null,lastRaw='';
+function stopPoll(){clearInterval(pollT);pollT=null;}
+function startPoll(code,token,es){if(pollT)return;track('canal_plano_b',{});
+ const tick=async()=>{if(leaving||!ONL||ONL.es!==es||es.got){stopPoll();return;}
+  try{const r=await fetch(`/api/state?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}&t=${Date.now()}`,{cache:'no-store'});
+   if(r.status===404){stopPoll();forget(code);flash('Essa sala não existe mais. O servidor pode ter reiniciado.');backToMenu();return;}
+   if(r.ok&&!es.got&&ONL&&ONL.es===es)fromServer(await r.json());}catch(e){}};
+ tick();pollT=setInterval(tick,1500);}
+// Ignora mensagens repetidas (o plano B pode trazer o mesmo estado várias vezes).
+function fromServer(m){const raw=JSON.stringify(Object.assign({},m,{turnLeft:null}));
+ if(raw===lastRaw&&m.phase!=='closed'&&m.phase!=='kicked')return;lastRaw=raw;onServer(m);}
 let leaving=false;addEventListener('pagehide',()=>{leaving=true;});addEventListener('beforeunload',()=>{leaving=true;});
 function forget(code){store.del('cr3:'+code);if(store.get('cr3:last')===code)store.del('cr3:last');}
 let lobbyNames=null;
