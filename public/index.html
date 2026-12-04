@@ -580,7 +580,21 @@ button.busy{position:relative;opacity:.75;cursor:progress}
 @keyframes livep{50%{box-shadow:inset 0 0 0 3px var(--peach),0 0 0 4px rgba(238,108,77,.35)}}
 @media(prefers-reduced-motion:reduce){.qcard .opt.live{animation:none}}
 .qcard .opt.sel b{background:var(--navy)}
-.qcard .confirm{width:100%;margin-top:12px;padding:15px;font-size:15px}
+.qcard .confirm{width:100%;padding:15px;font-size:15px}
+.qcard .qtip{text-align:center;margin:0}
+.qcard .qfoot{height:72px;margin-top:6px;display:flex;align-items:stretch}
+.qcard .qfoot>*{flex:1}
+.qcard .qwait{display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;color:#4a4f6e;margin:0}
+.qres{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;color:var(--navy);font-size:14px;line-height:1.3}
+.qres.ok{background:#e8f5e9;box-shadow:inset 4px 0 0 #2e7d32}.qres.no{background:#fbe9e7;box-shadow:inset 4px 0 0 var(--wine)}
+.qres p{flex:1;margin:0;font-size:13.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.qres button{flex:none;padding:12px 18px;min-height:44px}
+.mk{flex:none;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal}
+.qres.ok .mk{background:#2e7d32}.qres.no .mk{background:var(--wine)}
+.qcard .opt.right b{background:#2e7d32}.qcard .opt.wrong b{background:var(--wine)}
+.qcard .opt b svg{width:20px;height:20px}
+.qcard .opt>span{flex:1}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .qcard .confirm:disabled{opacity:.45}
 @media(max-width:760px){.qcard .opt{min-height:60px;font-size:16px}.qcard .opts{gap:12px}}
 .myobj{display:none}
@@ -1262,29 +1276,36 @@ function locBox(loc){const cat=LOC_CAT[loc];const[bg,fg,ic]=cat?CC[cat]:['#7A111
 function pendingHTML(pd){
  const mine=pd.who===V.me,who=esc(V.players[pd.who].name);
  if(pd.kind==='spy'){
-  if(pd.special==='central')return itemHTML('cred',pd.who,true,'<button data-a="keep">Ok</button>');
+  if(pd.special==='central')return itemHTML('cred',pd.who,true,mine?'<button data-a="keep">Ok</button>':'<button class="sec" data-a="dismiss">Fechar</button>');
   const med=pd.special==='med',inObj=V.players[pd.who].obj.includes(pd.loc);
   const btns=`${inObj?`<button ${pd.ok?'':'disabled'} data-a="challenge">${med?'Encarar o Desafio':'Revelar e encarar o Desafio'}</button>${pd.ok?'':`<p class="hint">${esc(pd.why)}</p>`}`:''}
   <button class="sec" data-a="keep">${med?(inObj?'Responder depois':'Continuar'):'Guardar o segredo'}</button>`;
-  if(med)return itemHTML('exam',pd.who,true,btns);
+  if(med)return itemHTML('exam',pd.who,true,mine?btns:'<button class="sec" data-a="dismiss">Fechar</button>');
   return`<div class="bigpiece">${pieceSVG(pd.loc)}</div><div class="modal"><p>Só você está vendo.${inObj?'':' Este local não está no seu objetivo.'}</p>${btns}</div>`;}
  const[bg,fg,ic]=CC[pd.cat],res=pd.kind==='result';
+ // A carta não muda de tamanho entre pergunta e resultado: o rodapé tem altura fixa e o recado do resultado entra no lugar do botão.
  const live=!res&&!mine&&MODE==='online'&&V.livePick!=null?V.livePick:null;
- const tip=MODE==='local'||res?'':(mine?'Todo mundo está vendo esta pergunta e a resposta que você marcar.':live!=null?`${who} marcou a ${'ABCD'[live]}. Falta confirmar.`:`${who} está respondendo.`);
- let h=`<div class="qcard"><div class="hd" style="background:${bg};color:${fg}"><span style="display:flex;gap:6px;align-items:center">${ico(ic,18,fg)}${pd.cat}</span><span>${pd.d}</span></div>
- ${tip?`<p class="hint" style="text-align:center">${tip}</p>`:''}<div class="q">${esc(pd.q)}</div>
- <div class="opts">${pd.o.map((o,k)=>{const cls=res?(k===pd.a?' right':k===pd.k?' wrong':''):(k===pickK&&mine?' sel':k===live?' live':'');return`<button class="opt${cls}" ${!res&&mine?`data-k="${k}"`:'disabled'} style="opacity:1"><b>${'ABCD'[k]}</b><span>${esc(o)}</span></button>`;}).join('')}</div>
- ${!res&&mine?`<button class="confirm" data-a="confirm" ${pickK==null?'disabled':''}>${pickK==null?'Escolha uma resposta':'Confirmar resposta '+'ABCD'[pickK]}</button>`:''}</div>`;
- if(!res)return h;
- if(pd.win){
-  // Primeiro mostra a carta com a Presença marcada; a tela de vitória, com confete e estatísticas, abre no lugar dela pouco depois.
-  if(winReveal!==pd.id){
-   if(winTimerFor!==pd.id){winTimerFor=pd.id;clearTimeout(winTimer);winTimer=setTimeout(()=>{winReveal=pd.id;lastDlgKey='';renderDialog();},1900);}
-   return h+`<div class="modal"><p><b>${mine?'Acertou!':who+' acertou!'}</b> Presença marcada em ${pd.loc}. Objetivo completo!</p></div>`;}
+ const tip=MODE==='local'?'':'Todo mundo está vendo esta pergunta.';
+ const MK_OK='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
+ const MK_NO='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+ const opts=pd.o.map((o,k)=>{const right=res&&k===pd.a,wrong=res&&k===pd.k&&!pd.ok;
+  const cls=right?' right':wrong?' wrong':(!res&&k===pickK&&mine?' sel':k===live?' live':'');
+  // no resultado, o ✓ e o ✗ entram no lugar da letra (a letra continua para leitores de tela)
+  const badge=right?`${MK_OK}<span class="sr">${'ABCD'[k]}, resposta certa</span>`:wrong?`${MK_NO}<span class="sr">${'ABCD'[k]}, sua resposta, errada</span>`:'ABCD'[k];
+  return`<button class="opt${cls}" ${!res&&mine?`data-k="${k}"`:'disabled'} style="opacity:1"><b>${badge}</b><span>${esc(o)}</span></button>`;}).join('');
+ let foot;
+ if(!res)foot=mine?`<button class="confirm" data-a="confirm" ${pickK==null?'disabled':''}>${pickK==null?'Escolha uma resposta':'Confirmar resposta '+'ABCD'[pickK]}</button>`
+  :`<p class="qwait" role="status">${live!=null?`${who} marcou a ${'ABCD'[live]}. Falta confirmar.`:`${who} está respondendo…`}</p>`;
+ else{const btn=pd.win?'':mine?'<button data-a="close">Ok</button>':'<button class="sec" data-a="dismiss">Fechar</button>';
+  const msg=pd.ok?`<b>${mine?'Acertou!':who+' acertou!'}</b> Presença marcada.`:`<b>${mine?'Errou.':who+' errou.'}</b>${mine?' Se sobrou ação, tente de novo.':''}`;
+  foot=`<div class="qres ${pd.ok?'ok':'no'}" role="status"><i class="mk">${pd.ok?MK_OK:MK_NO}</i><p>${msg}</p>${btn}</div>`;}
+ const h=`<div class="qcard${res?' done':''}"><div class="hd" style="background:${bg};color:${fg}"><span style="display:flex;gap:6px;align-items:center">${ico(ic,18,fg)}${pd.cat}</span><span>${pd.d}</span></div>
+ ${tip?`<p class="hint qtip">${tip}</p>`:''}<div class="q">${esc(pd.q)}</div><div class="opts">${opts}</div><div class="qfoot">${foot}</div></div>`;
+ if(res&&pd.win){
+  // Primeiro mostra a carta com a Presença marcada; a tela de vitória abre no lugar dela pouco depois.
+  if(winReveal!==pd.id){if(winTimerFor!==pd.id){winTimerFor=pd.id;clearTimeout(winTimer);winTimer=setTimeout(()=>{winReveal=pd.id;lastDlgKey='';renderDialog();},1900);}return h;}
   return winHTML(pd,who);}
- const btn=mine?'<button data-a="close">Ok</button>':'<button data-a="dismiss">Fechar</button>';
- if(pd.ok)return h+`<div class="modal"><p><b>${mine?'Acertou!':who+' acertou!'}</b> Presença marcada em ${pd.loc}.</p>${btn}</div>`;
- return h+`<div class="modal"><p><b>${mine?'Errou.':who+' errou.'}</b> ${mine?'Se sobrou ação, tente de novo.':''}</p>${btn}</div>`;}
+ return h;}
 let winReveal=null,winTimerFor=null,winTimer=null;
 // ---------- tela de vitória ----------
 function confettiHTML(){const cols=Game.PAWN.concat(['#F2C12E']);let o='';
@@ -1382,8 +1403,8 @@ const credBig=()=>`<div class="credbig"><div class="ctop"><span class="cph">${ic
 const bandBig=()=>`<div class="bandbig">${BAND}</div>`;
 const ITEM={cred:{name:'Credencial Plena',art:credBig,info:'Pega na Central de Atendimento. Dá +1 ação por turno, a partir do turno seguinte, e libera Basquete, Ginásio, Quadra de Tênis e Tênis de Mesa.'},
  exam:{name:'Exame médico',art:bandBig,info:'Pega no Atendimento Médico. É a pulseira que libera a Piscina e a Academia.'}};
-function itemHTML(kind,k,gained,buttons){const it=ITEM[kind],q=V.players[k],mine=k===(MODE==='local'?V.cur:V.me);
- return`<div class="itembig ${gained?'gain':''}">${it.art()}</div><div class="modal">${gained?`<span class="rh">Item novo</span><h2 class="gt">Você ganhou ${kind==='cred'?'a':'o'} ${it.name}!</h2>`:(mine?'':`<p><b>${it.name} de ${esc(q.name)}</b></p>`)}
+function itemHTML(kind,k,gained,buttons){const it=ITEM[kind],q=V.players[k],mine=MODE==='local'?k===V.cur&&!isBot(k):k===V.me;
+ return`<div class="itembig ${gained?'gain':''}">${it.art()}</div><div class="modal">${gained?`<span class="rh">Item novo</span><h2 class="gt">${mine?'Você':esc(q.name)} ganhou ${kind==='cred'?'a':'o'} ${it.name}!</h2>`:(mine?'':`<p><b>${it.name} de ${esc(q.name)}</b></p>`)}
   <p>${it.info}</p>${buttons||'<button class="sec" data-a="ui-close">'+(gained?'Ok':'Fechar')+'</button>'}</div>`;}
 function openItem(kind,k){uiDlg=itemHTML(kind,k,false);renderDialog();}
 // Percebe quando alguém ganha um item: destaca o cartão e, para quem ganhou, abre o item grande.
@@ -1571,12 +1592,12 @@ function render(){if(V){preloadPieces();guard();}
  const et=$('endTurn');et.disabled=V.winner!==null||!myTurn;et.hidden=false;et.style.visibility=myTurn?'':'hidden';et.onclick=()=>send({t:'end'});
  document.querySelector('.tpanel').classList.toggle('hasact',!!ab.querySelector('button:not(:disabled)'));
  et.classList.toggle('glow',myTurn&&V.winner===null&&!V.pending&&V.actions<1);
- renderDialog();introObj();
  if(assemble&&$('setup').hidden&&$('handoff').hidden){assemble=false;if(canAssemble()){assembleT0=performance.now();SFX.play('passo',{rate:1.3,vol:.5});}}
- if(assembleT0&&performance.now()-assembleT0<1400)assembleBoard();else assembleT0=0;}
+ if(assembleT0&&performance.now()-assembleT0<ASM_TOTAL+200)assembleBoard();else assembleT0=0;
+ renderDialog();introObj();}
 // ---------- peças montando o tabuleiro no começo da partida ----------
 // Rápida, e só onde não pesa: fica de fora no celular, em aparelho fraco, com conexão lenta ou com "reduzir animações".
-let assemble=false,assembleT0=0;
+let assemble=false,assembleT0=0;const ASM_STEP=34,ASM_DUR=340,ASM_TOTAL=18*ASM_STEP+ASM_DUR;
 function canAssemble(){const c=navigator.connection;
  return!matchMedia('(prefers-reduced-motion: reduce)').matches&&!matchMedia('(max-width:760px),(max-aspect-ratio:1/1)').matches
   &&!(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=2)&&!(navigator.deviceMemory&&navigator.deviceMemory<2)
@@ -1584,13 +1605,15 @@ function canAssemble(){const c=navigator.connection;
 // O tabuleiro é redesenhado a cada jogada: se isso acontecer no meio da montagem, ela continua de onde estava.
 function assembleBoard(){const gs=[...document.querySelectorAll('#board .pcg')];if(!gs.length||!gs[0].animate)return;const t=performance.now()-assembleT0;
  const pos=g=>{const r=g.getBoundingClientRect();return r.top+r.left*.6;};gs.sort((a,b)=>pos(a)-pos(b));
- gs.forEach((g,i)=>{g.style.transformBox='fill-box';g.style.transformOrigin='center';const d=i*26-t;if(d<-260)return;const o={duration:260,delay:d,easing:'cubic-bezier(.2,.9,.3,1.25)',fill:'backwards'};
+ gs.forEach((g,i)=>{g.style.transformBox='fill-box';g.style.transformOrigin='center';const d=i*ASM_STEP-t;if(d<-ASM_DUR)return;const o={duration:ASM_DUR,delay:d,easing:'cubic-bezier(.2,.9,.3,1.25)',fill:'backwards'};
   g.animate([{transform:'translateY(-26px) scale(1.3) rotate(-14deg)',opacity:0},{transform:'none',opacity:1}],o);
   const sh=g.previousElementSibling;if(sh&&sh.tagName==='polygon')sh.animate([{opacity:0},{opacity:.3}],o);});
 }
 // Na primeira vez de cada pessoa, o objetivo dela abre em tela cheia (uma vez por partida).
 const objSeen=new Set();
 function introObj(){if(!V||V.winner!==null||V.pending||uiDlg||!$('handoff').hidden)return;
+ if(assemble&&$('setup').hidden)return; // a montagem ainda vai começar
+ if(assembleT0){const left=ASM_TOTAL+350-(performance.now()-assembleT0);if(left>0){clearTimeout(introObj.t);introObj.t=setTimeout(introObj,left);return;}}
  const k=V.cur;if(MODE==='online'&&V.me!==k)return;if(isBot(k))return;const q=V.players[k];if(q.turns!==1)return;
  const key=k+'|'+V.players.map(p=>p.obj.join()).join('|');if(objSeen.has(key))return;objSeen.add(key);
  const c=document.querySelectorAll('.pcard')[k];if(c)flyFrom=c.getBoundingClientRect();openObj(k,true);}
