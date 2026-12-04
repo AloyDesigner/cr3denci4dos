@@ -15,6 +15,8 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
  '.mp3':'audio/mpeg','.wav':'audio/wav'};
 
 const newCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c;do{c='';for(let i=0;i<4;i++)c+=A[crypto.randomInt(A.length)];}while(rooms.has(c));return c;};
+// Primeira cor de peão que ninguém da sala está usando.
+const freeColor=room=>Game.PAWN.find(c=>!room.players.some(p=>p.color===c));
 const newToken=()=>crypto.randomBytes(16).toString('hex');
 const cleanName=s=>String(s||'').replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,20);
 // Ligada: canal ao vivo aberto ou, no plano B, consultou /api/state há pouco.
@@ -24,10 +26,12 @@ function readBody(req){return new Promise((ok,no)=>{let d='';req.on('data',c=>{d
  req.on('end',()=>{try{ok(d?JSON.parse(d):{});}catch(e){no(e);}});req.on('error',no);});}
 
 function viewFor(room,k){
- if(!room.S)return{phase:'lobby',code:room.code,me:k,host:k===0,deck:room.deck,timer:room.timer,players:room.players.map(p=>({name:p.name,on:isOn(p)}))};
+ if(!room.S)return{phase:'lobby',code:room.code,me:k,host:k===0,deck:room.deck,timer:room.timer,players:room.players.map(p=>({name:p.name,color:p.color,on:isOn(p)})),colors:Game.PAWN};
  const v=Game.view(room.S,k);v.phase='game';v.code=room.code;
  v.timer=room.timer;v.turnLeft=room.turnEndsAt&&room.S.winner===null?Math.max(0,room.turnEndsAt-Date.now()):null;v.players.forEach((q,i)=>{q.on=isOn(room.players[i]);});
- if(room.fx&&Date.now()-room.fx.at<8000)v.fx=room.fx;return v;}
+ if(room.fx&&Date.now()-room.fx.at<8000)v.fx=room.fx;
+ const pd=room.S.pending;if(room.pick&&pd&&pd.kind==='question'&&room.pick.id===pd.id)v.livePick=room.pick.k;
+ return v;}
 function sendTo(p,msg){for(const r of p.clients)r.write(`data: ${JSON.stringify(msg)}\n\n`);}
 // Relógio de inatividade: recomeça a cada ação de quem está jogando e quando a vez muda.
 function syncTimer(room){const S=room.S;if(!S||!room.timer||S.winner!==null){room.turnEndsAt=null;return;}
@@ -41,7 +45,7 @@ async function api(name,b,res){
  if(name==='ping')return json(res,200,{ok:true}); // as telas abertas mandam isso para o servidor não dormir
  if(name==='create'){
   const code=newCode(),token=newToken();
-  rooms.set(code,{code,deck:'300',timer:60,players:[{name:cleanName(b.name)||'Pessoa 1',token,clients:new Set()}],S:null,last:Date.now()});
+  rooms.set(code,{code,deck:'300',timer:60,players:[{name:cleanName(b.name)||'Pessoa 1',token,color:Game.PAWN[0],clients:new Set()}],S:null,last:Date.now()});
   return json(res,200,{code,token});}
  const{room,k}=find(b);
  if(!room)return json(res,404,{err:'Não encontramos essa sala. Confira o código.'});
@@ -49,14 +53,14 @@ async function api(name,b,res){
   if(k>=0)return json(res,200,{code:room.code,token:b.token}); // voltando para a sala
   if(room.S)return json(res,409,{err:'Essa partida já começou.'});
   if(room.players.length>=MAX_PLAYERS)return json(res,409,{err:'A sala já tem 6 pessoas.'});
-  const token=newToken();room.players.push({name:cleanName(b.name)||'Pessoa '+(room.players.length+1),token,clients:new Set()});
+  const token=newToken();room.players.push({name:cleanName(b.name)||'Pessoa '+(room.players.length+1),token,color:freeColor(room),clients:new Set()});
   broadcast(room);return json(res,200,{code:room.code,token});}
  if(k<0)return json(res,403,{err:'Você não está nesta sala.'});
  if(name==='start'){
   if(k!==0)return json(res,403,{err:'Só quem criou a sala pode começar.'});
   if(room.S)return json(res,409,{err:'A partida já começou.'});
   if(room.players.length<2)return json(res,409,{err:'A partida precisa de pelo menos 2 pessoas.'});
-  room.S=Game.newGame(room.players.map(p=>p.name),room.deck,QUESTIONS);broadcast(room);return json(res,200,{ok:true});}
+  room.S=Game.newGame(room.players.map(p=>p.name),room.deck,QUESTIONS,room.players.map(p=>p.color));broadcast(room);return json(res,200,{ok:true});}
  if(name==='action'){
   if(!room.S)return json(res,409,{err:'A partida ainda não começou.'});
   const a=b.action||{};let r;
@@ -65,6 +69,18 @@ async function api(name,b,res){
   else r=Game.act(room.S,k,a);
   if(!r.ok)return json(res,400,{err:r.err});
   broadcast(room);return json(res,200,{ok:true});}
+ // Alternativa marcada no Desafio, antes de confirmar: toda a sala vê ao vivo.
+ if(name==='pick'){
+  const S=room.S,pd=S&&S.pending;
+  if(!pd||pd.kind!=='question'||S.cur!==k)return json(res,409,{err:'Nenhuma pergunta para você agora.'});
+  const kk=Number(b.k);if(!(kk>=0&&kk<4))return json(res,400,{err:'Alternativa inválida.'});
+  if(!(room.pick&&room.pick.id===pd.id&&room.pick.k===kk)){room.pick={id:pd.id,k:kk};broadcast(room);}
+  return json(res,200,{ok:true});}
+ // Jogar de novo: a mesa volta para a sala de espera, com o mesmo código e as mesmas pessoas.
+ if(name==='again'){
+  if(k!==0)return json(res,403,{err:'Só quem criou a sala pode começar outra partida.'});
+  if(!room.S||room.S.winner===null)return json(res,409,{err:'A partida ainda não acabou.'});
+  room.S=null;room.pick=null;room.fx=null;room.turnEndsAt=null;room.turnKey=null;broadcast(room);return json(res,200,{ok:true});}
  // Easter eggs: um efeito na mesa que toda a sala vê (água, suco, copo derrubado). No máximo um a cada 6 s.
  if(name==='fx'){
   if(!room.S)return json(res,409,{err:'A partida ainda não começou.'});
@@ -76,6 +92,12 @@ async function api(name,b,res){
   if(k!==0)return json(res,403,{err:'Só quem criou a sala muda o tempo.'});
   if(room.S)return json(res,409,{err:'A partida já começou.'});
   room.timer=[0,30,60,120].includes(Number(b.timer))?Number(b.timer):0;broadcast(room);return json(res,200,{ok:true});}
+ // Cada pessoa escolhe a cor do próprio peão na sala de espera, entre as que estão livres.
+ if(name==='color'){
+  if(room.S)return json(res,409,{err:'A partida já começou.'});
+  const c=String(b.color||'');if(!Game.PAWN.includes(c))return json(res,400,{err:'Cor desconhecida.'});
+  if(room.players.some((p,i)=>i!==k&&p.color===c))return json(res,409,{err:'Outra pessoa já está com essa cor.'});
+  room.players[k].color=c;broadcast(room);return json(res,200,{ok:true});}
  if(name==='kick'){
   if(k!==0)return json(res,403,{err:'Só quem criou a sala pode tirar alguém.'});
   if(room.S)return json(res,409,{err:'A partida já começou.'});
@@ -93,6 +115,13 @@ function peek(res,u){
  const room=rooms.get(String(u.searchParams.get('code')||'').toUpperCase().trim());
  if(!room)return json(res,404,{err:'Essa sala não existe mais.'});
  return json(res,200,{code:room.code,started:!!room.S,full:room.players.length>=MAX_PLAYERS,host:room.players[0].name,players:room.players.map(p=>p.name)});}
+
+// ---------- salas abertas agora (para a lista na Partida online) ----------
+function list(res){
+ const out=[];for(const room of rooms.values()){const on=room.players.filter(isOn).length;if(!on)continue;
+  out.push({code:room.code,host:room.players[0].name,n:room.players.length,on,started:!!room.S,full:room.players.length>=MAX_PLAYERS,last:room.last||0});}
+ out.sort((a,b)=>(a.started-b.started)||(b.last-a.last));
+ return json(res,200,{rooms:out.slice(0,30).map(({last,...r})=>r)});}
 
 // ---------- canal ao vivo (Server-Sent Events) ----------
 function stream(req,res,u){
@@ -144,6 +173,7 @@ const server=http.createServer(async(req,res)=>{
   // /health responde a qualquer site: a página de entrada no GitHub usa isso para saber se o servidor já acordou.
   if(u.pathname==='/health'){res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});return res.end(JSON.stringify({ok:true,salas:rooms.size}));}
   if(req.method==='GET'&&u.pathname==='/api/peek')return peek(res,u);
+  if(req.method==='GET'&&u.pathname==='/api/rooms')return list(res);
   if(req.method==='GET'&&u.pathname==='/api/state')return state(res,u);
   if(req.method==='POST'&&u.pathname.startsWith('/api/'))return await api(u.pathname.slice(5),await readBody(req),res);
   if(req.method==='GET'||req.method==='HEAD')return serveStatic(u.pathname,res,req);

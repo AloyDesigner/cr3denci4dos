@@ -1,9 +1,9 @@
-# Cr3denci4dos · protótipo com modo on-line
+# Cr3denci4dos
 
 O menu agora tem duas opções:
 
-- **Neste aparelho**: o passa-e-joga de sempre. Um aparelho vai de mão em mão.
-- **On-line**: cada pessoa joga do próprio celular ou computador. Quem cria a sala recebe um código de 4 letras e um link para compartilhar.
+- **Partida local**: o passa-e-joga de sempre. Um aparelho vai de mão em mão.
+- **Partida online**: cada pessoa joga do próprio celular ou computador. Quem cria a sala recebe um código de 4 letras e um link para compartilhar.
 
 ## O que tem na pasta
 
@@ -42,6 +42,10 @@ Toda vez que você mudar um arquivo no GitHub, o Render publica a nova versão s
 - Quando o servidor dorme ou reinicia, as salas somem. Uma partida só sobrevive enquanto pelo menos uma pessoa estiver com a aba aberta.
 
 ## Como funciona o modo on-line
+
+- Na Partida online aparece a lista de salas abertas agora, com quantas pessoas estão em cada uma. Qualquer pessoa pode entrar numa sala que ainda não começou; quem criou a sala pode tirar alguém.
+- Na sala de espera, cada pessoa escolhe a cor do próprio peão.
+- No fim da partida, quem criou a sala pode tocar em **Jogar de novo**: a mesa volta para a sala de espera com o mesmo código.
 
 - O servidor guarda a partida e confere cada jogada. Ninguém vê o objetivo das outras pessoas nem as peças que elas espiaram, e a resposta do Desafio só chega depois que alguém responde.
 - A pergunta do Desafio aparece para todo mundo ao mesmo tempo. Quem está na vez escolhe a alternativa.

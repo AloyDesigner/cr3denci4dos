@@ -37,7 +37,7 @@ function buildDecks(Q,mode){const d={};for(const c in CAT)d[c]=shuffle(Q.filter(
  if(mode==='45'){d['Esportes']=d['Esportes'].slice(0,16);d['Nutrição e Saúde']=d['Nutrição e Saúde'].slice(0,15);d['Arte e Cultura']=d['Arte e Cultura'].slice(0,14);}
  return d;}
 
-function newGame(names,deck,Q){
+function newGame(names,deck,Q,colors){
  deck=deck==='45'?'45':'300';
  const free=new Set(Object.keys(TRI).filter(id=>!REC_TRIS.includes(id))),pieces=[];
  while(pieces.length<18){const i=Math.floor(Math.random()*N),j=Math.floor(Math.random()*N),[a,b]=rnd(HALF);const A=`${i},${j},${a}`,B=`${i},${j},${b}`;if(free.has(A)&&free.has(B)){free.delete(A);free.delete(B);pieces.push({i,j,a,b,A,B});}}
@@ -51,8 +51,11 @@ function newGame(names,deck,Q){
  for(const t of REC_TRIS){sets.REC.add(nodeOf[t]);sets[nodeOf[t]].add('REC');}
  const nadj={};for(const n in sets)nadj[n]=[...sets[n]];
  const objs=shuffle(OBJ.slice());
+ // Cores escolhidas na mesa; se faltar ou repetir, entra a primeira livre.
+ const pal=[];names.forEach((_,k)=>{const c=colors&&colors[k];pal.push(PAWN.includes(c)&&!pal.includes(c)?c:null);});
+ pal.forEach((c,k)=>{if(!c)pal[k]=PAWN.find(x=>!pal.includes(x));});
  const S={nodes,nadj,revealed:{},copies:{},decks:buildDecks(Q,deck),deckMode:deck,startedAt:Date.now(),
-  players:names.map((n,k)=>({name:n,color:PAWN[k],pos:'REC',obj:objs[k],pres:[],cred:false,credTurn:null,exam:false,known:[],turns:0,
+  players:names.map((n,k)=>({name:n,color:pal[k],pos:'REC',obj:objs[k],pres:[],cred:false,credTurn:null,exam:false,known:[],turns:0,
    stats:{spied:0,walked:0,right:0,wrong:0,items:0}})),
   cur:0,actions:0,winner:null,log:[],pending:null,curQ:null,seq:0,undo:[]};
  for(const l in LOC_CAT)S.copies[l]=3;
