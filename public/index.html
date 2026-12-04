@@ -708,18 +708,20 @@ button.busy{position:relative;opacity:.75;cursor:progress}
 .tpslot .hint:empty{display:none}
 .tpact button small.why{display:block;font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;margin-top:3px;opacity:.9}
 @media(min-width:761px) and (min-aspect-ratio:1/1){
- .table{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"p p" "f d"}
- .dock{grid-area:d;width:clamp(290px,24vw,360px)}
+ /* o painel fica por cima, no canto; o tabuleiro reserva o mesmo espaço dos dois lados e fica no centro da tela */
+ .dock{width:var(--dw)}.table{--dw:clamp(290px,24vw,360px)}
+ .felt .stage{left:calc(var(--dw) + 12px);right:calc(var(--dw) + 12px)}
  .tpanel{padding:16px 16px 12px;gap:12px;border-top-width:8px}
  .tphead .tpaw{width:46px;height:46px}.tphead .tpaw svg{width:26px}
  .tphead small{font-size:11.5px}.tphead b{font-size:28px}
  .tpanel .tprow{gap:8px;min-height:44px}
- .tpanel #endTurn{height:56px}
+ .tpanel #endTurn{height:52px}
+ .tpanel.hasact #endTurn{height:40px;margin-top:12px;font-size:12.5px}
  .tpanel .tprow+.tpslot{margin-top:-4px}
  .tpanel .pips{gap:6px}.tpanel .pip{width:38px;height:40px;font-size:17px}
  .ubtn{width:48px;height:44px}.ubtn svg{width:22px;height:22px}
- .tpanel #endTurn{padding:17px 14px;font-size:16px;letter-spacing:.04em}
- .tpact button{padding:13px 10px;font-size:13.5px}
+ .tpanel #endTurn{padding:10px 14px;font-size:15px;letter-spacing:.03em}
+ .tpact button{padding:10px;font-size:15px;min-height:52px}
  .tpslot{min-height:96px}
  .tpanel .hint{font-size:13.5px;line-height:1.35}
  .tpanel .lastline{font-size:12px}}
@@ -733,7 +735,7 @@ button.busy{position:relative;opacity:.75;cursor:progress}
 <div class="table">
   <header class="pbar"><div class="players" id="players"></div><div class="myobj" id="myObj"></div></header>
   <main class="felt" id="felt">
-    <div class="stage"><svg id="board" viewBox="-34 -4 494 490" preserveAspectRatio="xMidYMid meet" aria-label="Tabuleiro"></svg><svg id="fx" viewBox="-34 -4 494 490" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div>
+    <div class="stage"><svg id="board" viewBox="-34 -4 516 490" preserveAspectRatio="xMidYMid meet" aria-label="Tabuleiro"></svg><svg id="fx" viewBox="-34 -4 516 490" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg></div>
     <div class="fxmsg" id="fxMsg" hidden role="status"></div>
     <div class="corner tl"><div class="cgrp" aria-label="Consultar"><button class="cbtn" id="bLog" title="Histórico (H)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg><span>Histórico</span></button><button class="cbtn" id="bRules" title="Regras (R)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 5 8 4.5 3 4.5v14c5 0 7.5.5 9 2 1.5-1.5 4-2 9-2v-14c-5 0-7.5.5-9 2z"/><path d="M12 6.5v14"/></svg><span>Regras</span></button><button class="cbtn kbonly" id="bKeys" title="Atalhos do teclado (K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Atalhos</span></button></div></div>
     <div class="corner tr"><div class="cgrp" aria-label="Partida"><button class="cbtn sbtn" id="bSom" title="Som (M)" aria-label="Som" data-snd><svg class="ion" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><svg class="ioff" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg><span>Som</span></button></div><div class="cgrp quitg"><button class="cbtn light" id="bQuit" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg><span>Encerrar</span></button></div><span class="roomtag" id="roomTag"></span></div>
@@ -1567,6 +1569,7 @@ function render(){if(V){preloadPieces();guard();}
  for(const o of hereActions()){const b=btn(o.label,()=>send({t:o.a}),o.dis);if(o.why){const w=document.createElement('small');w.className='why';w.textContent=o.why;b.appendChild(w);}ab.appendChild(b);}
  if(V.winner===null&&!myTurn&&off)ab.appendChild(btn('Pular a vez',async()=>{try{await post('/api/action',{code:ONL.code,token:ONL.token,action:{t:'skip'}});}catch(e){toast(e.message);}},false));
  const et=$('endTurn');et.disabled=V.winner!==null||!myTurn;et.hidden=false;et.style.visibility=myTurn?'':'hidden';et.onclick=()=>send({t:'end'});
+ document.querySelector('.tpanel').classList.toggle('hasact',!!ab.querySelector('button:not(:disabled)'));
  et.classList.toggle('glow',myTurn&&V.winner===null&&!V.pending&&V.actions<1);
  renderDialog();introObj();
  if(assemble&&$('setup').hidden&&$('handoff').hidden){assemble=false;if(canAssemble()){assembleT0=performance.now();SFX.play('passo',{rate:1.3,vol:.5});}}
@@ -1713,7 +1716,7 @@ window.addEventListener('pointerup',e=>{const d=pawnDrag;if(!d||e.pointerId!==d.
  if(out){const cx=Math.min(390,Math.max(36,p.x)),cy=Math.min(450,Math.max(30,p.y));fire('copo',cx,cy);}});
 let pawnJustDragged=0;
 // ---------- zoom e arrastar ----------
-const VB0={x:-34,y:-4,w:494,h:490},ZMAX=4;let vb={...VB0};
+const VB0={x:-34,y:-4,w:516,h:490},ZMAX=4;let vb={...VB0};
 function applyVB(){vb.w=Math.min(VB0.w,Math.max(VB0.w/ZMAX,vb.w));vb.h=vb.w*VB0.h/VB0.w;
  vb.x=Math.min(VB0.x+VB0.w-vb.w,Math.max(VB0.x,vb.x));vb.y=Math.min(VB0.y+VB0.h-vb.h,Math.max(VB0.y,vb.y));
  $('board').setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);$('fx').setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
